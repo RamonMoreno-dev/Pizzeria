@@ -101,6 +101,15 @@ class ControladorPedidoTest {
     }
 
     @Test
+    void pedidoCanceladoNoSePuedeFinalizarNiCambiaDeEstado() {
+        Pedido cancelado = crearPedido(EstadoPedido.PENDIENTE);
+        assertTrue(controlador.cancelarPedido(cancelado));
+
+        assertFalse(controlador.finalizarPedido(cancelado, cantidad -> "pagado"));
+        assertEquals(EstadoPedido.CANCELADO, cancelado.getEstado());
+    }
+
+    @Test
     void entregarPedidoSoloAceptaPedidosFinalizados() {
         Pedido pedido = crearPedido(EstadoPedido.FINALIZADO);
 

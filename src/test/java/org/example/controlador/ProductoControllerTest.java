@@ -44,6 +44,20 @@ class ProductoControllerTest {
     }
 
     @Test
+    void eliminarProductoConservaLosDemasYElOrden() {
+        Pizza primero = new Pizza(2, "Primera", 7.0, SIZE.PEQUENYO);
+        Pizza ultimo = new Pizza(3, "Última", 9.0, SIZE.GRANDE);
+        controlador.agregarProducto(primero);
+        controlador.agregarProducto(ultimo);
+
+        assertTrue(controlador.eliminarProducto(1));
+
+        assertEquals(2, controlador.listarProductos().size());
+        assertSame(primero, controlador.listarProductos().get(0));
+        assertSame(ultimo, controlador.listarProductos().get(1));
+    }
+
+    @Test
     void agregarProductoRechazaNull() {
         assertThrows(IllegalArgumentException.class, () -> controlador.agregarProducto(null));
         assertEquals(1, controlador.listarProductos().size());
@@ -57,6 +71,22 @@ class ProductoControllerTest {
         assertTrue(ProductoController.actualizarProducto(actualizada, productos));
         assertEquals(1, productos.size());
         assertSame(actualizada, productos.get(0));
+    }
+
+    @Test
+    void actualizarProductoConservaLaPosicionYNoModificaLosDemas() {
+        Pizza primero = new Pizza(2, "Primera", 7.0, SIZE.PEQUENYO);
+        Pizza original = new Pizza(1, "Margarita", 8.50, SIZE.MEDIANO);
+        Pizza ultimo = new Pizza(3, "Última", 9.0, SIZE.GRANDE);
+        List<Producto> productos = new ArrayList<>(List.of(primero, original, ultimo));
+        Pizza actualizada = new Pizza(1, "Margarita especial", 10.0, SIZE.GRANDE);
+
+        assertTrue(ProductoController.actualizarProducto(actualizada, productos));
+
+        assertEquals(3, productos.size());
+        assertSame(primero, productos.get(0));
+        assertSame(actualizada, productos.get(1));
+        assertSame(ultimo, productos.get(2));
     }
 
     @Test
