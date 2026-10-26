@@ -1,5 +1,8 @@
 package org.example.model.pedido;
 
+import com.google.gson.annotations.Expose;
+import org.example.model.Pagable;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -8,7 +11,9 @@ public class Pedido {
     private LocalDate fecha;
     private float precioTotal;
     private EstadoPedido estadoPedido;
-    private List<LineaPedido> lineaPedido;
+    private List<LineaPedido> lineaPedido = new java.util.ArrayList<>();
+
+    private transient Pagable pagable;
 
     public List<LineaPedido> getLineaPedido() {
         return lineaPedido;
@@ -18,6 +23,13 @@ public class Pedido {
         this.lineaPedido = pedido;
     }
 
+    public EstadoPedido getEstadoPedido() {
+        return estadoPedido;
+    }
+
+    public void setEstadoPedido(EstadoPedido estadoPedido) {
+        this.estadoPedido = estadoPedido;
+    }
 
     public int getId() {
         return id;

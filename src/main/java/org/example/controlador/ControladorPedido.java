@@ -12,7 +12,7 @@ import java.util.List;
 
 public class ControladorPedido {
 
-    private List<Pedido> pedidos ;
+    private final List<Pedido> pedidos = new ArrayList<>();
 
 
     public Pedido anyadirCarrito(Cliente cliente, Producto producto, int cantidad) {
@@ -23,13 +23,17 @@ public class ControladorPedido {
 
         Pedido pedido = new Pedido();
 
+        if (cliente.getPedidos() == null) {
+            cliente.setPedidos(new ArrayList<>());
+        }
+        pedido.setLineaPedido(new ArrayList<>());
         cliente.getPedidos().add(pedido);
 
         LineaPedido linea = new LineaPedido(producto, cantidad);
         pedido.agregarLinea(linea);
 
         // Al añadir el primer producto pasa a PENDIENTE
-        pedido.setEstado(EstadoPedido.PENDIENTE);
+        pedido.setEstadoPedido(EstadoPedido.PENDIENTE);
 
         pedidos.add(pedido);
 
@@ -56,13 +60,11 @@ public class ControladorPedido {
 
     public boolean finalizarPedido(Pedido pedido, Pagable pagable) {
 
-        if (pedido == null) {
+        if (pedido == null || pagable == null) {
             return false;
         }
 
         if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
-            pedido.setEstado(EstadoPedido.FINALIZADO);
-
             return false;
         }
 
@@ -113,6 +115,9 @@ public class ControladorPedido {
             return new ArrayList<>();
         }
 
-        return cliente.getPedidos();
+        if (cliente.getPedidos() == null) {
+            return new ArrayList<>();
+        }
+        return new ArrayList<>(cliente.getPedidos());
     }
 }

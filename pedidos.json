@@ -1,0 +1,13 @@
+[
+  {
+    "id": 1,
+    "precioTotal": 17.75,
+    "estadoPedido": "PENDIENTE",
+    "lineaPedido": [
+      {
+        "id": 1,
+        "cantidad": 2
+      }
+    ]
+  }
+]

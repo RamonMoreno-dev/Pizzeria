@@ -1,6 +1,4 @@
-package controlador;
-
-
+package org.example.controlador;
 import org.example.model.Cliente;
 import org.example.model.pedido.Producto;
 import org.example.model.pedido.Pedido;
@@ -12,6 +10,12 @@ public class ProductoController {
 
     private final List<Producto> productos = new ArrayList<>();
 
+    public void agregarProducto(Producto producto) {
+        if (producto == null) {
+            throw new IllegalArgumentException("El producto no puede ser null.");
+        }
+        productos.add(producto);
+    }
 
 
     public Producto buscarPorId(int id) {
@@ -38,11 +42,12 @@ public class ProductoController {
         return productos.remove(producto);
     }
     public static boolean actualizarProducto(Producto producto, List<Producto> listaProducto) {
-
-        for(Producto p : listaProducto) {
-            if(p.getId() ==  producto.getId()){
-                listaProducto.remove(p);
-                listaProducto.add(producto);
+        if (producto == null || listaProducto == null) {
+            return false;
+        }
+        for (int i = 0; i < listaProducto.size(); i++) {
+            if (listaProducto.get(i).getId() == producto.getId()) {
+                listaProducto.set(i, producto);
                 return true;
             }
         }

@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         use = JsonTypeInfo.Id.NAME,
         include = JsonTypeInfo.As.PROPERTY,
         property = "tipo"
+
 )
 @JsonSubTypes({
         @JsonSubTypes.Type(value = Bebida.class, name = "Bebida"),
@@ -35,7 +36,7 @@ public abstract class Producto {
         super();
     }
 
-    @JsonIgnore
+
     public int getId() {
         return id;
     }

@@ -10,10 +10,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class ControladorCliente {
-    private List<Cliente> clientes;
+    private final List<Cliente> clientes;
+
+    public ControladorCliente() {
+        this(new ArrayList<>());
+    }
+
+    public ControladorCliente(List<Cliente> clientes) {
+        this.clientes = clientes;
+    }
 
     public static Cliente login(Cliente cliente, List<Cliente> listaCliente){
-        if(cliente == null ){
+        if (cliente == null || listaCliente == null) {
             return null;
         }
 
@@ -21,6 +29,10 @@ public class ControladorCliente {
 
     }
     public static boolean signUp(Cliente registro,  List<Cliente> listaUsuario) throws Exception {
+
+        if (registro == null || listaUsuario == null) {
+            throw new IllegalArgumentException("El cliente y la lista son obligatorios.");
+        }
 
         for(Cliente c : listaUsuario){
             if(c.getEmail().equalsIgnoreCase(registro.getEmail())){
@@ -32,14 +44,13 @@ public class ControladorCliente {
     }
     public static boolean actualizarCliente(Cliente cliente, List<Cliente> listaCliente){
 
-        if (cliente == null){
+        if (cliente == null || listaCliente == null){
             return false;
         }
 
-        for(Cliente c : listaCliente){
-            if(c.getId() ==  cliente.getId()){
-                listaCliente.remove(c);
-                listaCliente.add(cliente);
+        for (int i = 0; i < listaCliente.size(); i++) {
+            if (listaCliente.get(i).getId() == cliente.getId()) {
+                listaCliente.set(i, cliente);
                 return true;
             }
         }

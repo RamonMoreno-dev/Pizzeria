@@ -1,8 +1,10 @@
 package org.example.model.pedido;
 
-public class Pizza extends Producto{
+import java.util.List;
 
+public class Pizza extends Producto{
     private SIZE size;
+    private List<Ingredientes> ingredientes;
 
     public void setSize(SIZE size) {
         this.size = size;
