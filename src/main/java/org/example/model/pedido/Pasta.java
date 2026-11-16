@@ -3,12 +3,29 @@ package org.example.model.pedido;
 import java.util.List;
 
 public class Pasta extends Producto{
-    private List<Ingredientes> ingredientes;
+    private double precio;
+    private boolean esVegano;
 
-    public Pasta(int id, String nombre, double precio) {
-        super(id, nombre, precio);
+    @Override
+    public double getPrecio() {
+        return precio;
     }
-    public Pasta() {
-        super();
+
+    @Override
+    public void setPrecio(double precio) {
+        this.precio = precio;
+    }
+
+    public boolean isEsVegano() {
+        return esVegano;
+    }
+
+    public void setEsVegano(boolean esVegano) {
+        this.esVegano = esVegano;
+    }
+
+    public Pasta(int id, String nombre, double precio, double precio1) {
+        super(id, nombre, precio);
+        this.precio = precio1;
     }
 }

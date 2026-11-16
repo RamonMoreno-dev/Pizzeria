@@ -2,7 +2,6 @@ package org.example.model.pedido;
 
 
 public class LineaPedido {
-
     private int id;
 
     private int cantidad;

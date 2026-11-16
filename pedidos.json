@@ -1,7 +1,7 @@
 [
   {
     "id": 1,
-    "precioTotal": 17.75,
+    "precioTotal": 17.0,
     "estadoPedido": "PENDIENTE",
     "lineaPedido": [
       {

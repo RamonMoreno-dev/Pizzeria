@@ -1,8 +1,8 @@
 package org.example.model.pedido;
 
-import com.google.gson.annotations.Expose;
 import org.example.model.Pagable;
 
+import java.sql.Date;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -21,6 +21,7 @@ public class Pedido {
 
     public void setLineaPedido(List<LineaPedido> pedido) {
         this.lineaPedido = pedido;
+        calcularPrecioTotal();
     }
 
     public EstadoPedido getEstadoPedido() {
@@ -39,7 +40,7 @@ public class Pedido {
         this.id = id;
     }
 
-    public LocalDate getFecha() {
+    public Date getFecha() {
         return fecha;
     }
 
@@ -51,9 +52,6 @@ public class Pedido {
         return precioTotal;
     }
 
-    public void setPrecioTotal(float precioTotal) {
-        this.precioTotal = precioTotal;
-    }
 
     public EstadoPedido getEstado() {
         return estadoPedido;
@@ -65,5 +63,18 @@ public class Pedido {
 
     public void agregarLinea(LineaPedido linea) {
         lineaPedido.add(linea);
+        calcularPrecioTotal();
+    }
+
+    public void calcularPrecioTotal() {
+        float total = 0;
+        for (LineaPedido linea : lineaPedido) {
+            total += linea.getProducto().getPrecio() * linea.getCantidad();
+        }
+        this.precioTotal = total;
+    }
+
+    public void setPrecioTotal(float v) {
+        this.precioTotal = v;
     }
 }

@@ -142,6 +142,32 @@ class ControladorPedidoTest {
         assertSame(pedido, controlador.obtenerPedidosCliente(cliente).get(0));
     }
 
+    @Test
+    void buscarPedidoPorIdEncuentraPedidoYDevuelveNullSiNoExiste() {
+        Pedido pedido = controlador.anyadirCarrito(cliente, producto, 2);
+        pedido.setId(42);
+
+        assertSame(pedido, controlador.buscarPedidoPorId(42));
+        assertNull(controlador.buscarPedidoPorId(99));
+    }
+
+    @Test
+    void calcularPrecioTotalBuscaPedidoYMultiplicaPrecioPorCantidad() {
+        Pedido pedido = controlador.anyadirCarrito(cliente, producto, 2);
+        pedido.setId(42);
+        Pizza bebida = new Pizza(11, "Otra", 2.50, SIZE.PEQUENYO);
+        controlador.agregarProducto(pedido, bebida, 4);
+
+        assertEquals(27.0f, controlador.calcularPrecioTotal(42), 0.0001f);
+        assertEquals(27.0f, pedido.getPrecioTotal(), 0.0001f);
+    }
+
+    @Test
+    void calcularPrecioTotalFallaSiNoExisteElPedido() {
+        assertThrows(IllegalArgumentException.class,
+                () -> controlador.calcularPrecioTotal(99));
+    }
+
     private Pedido crearPedido(EstadoPedido estado) {
         Pedido pedido = new Pedido();
         pedido.setEstadoPedido(estado);

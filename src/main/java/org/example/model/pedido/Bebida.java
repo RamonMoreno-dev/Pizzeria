@@ -1,17 +1,23 @@
 package org.example.model.pedido;
 
-    public class Bebida extends Producto{
-        private SIZE size;
+import java.util.EnumMap;
+import java.util.Map;
 
-        public Bebida() {
-            super();
-        }
-        public Bebida(String nombre, double precio, SIZE size) {
-            super(nombre, precio);
-            this.size = size;
-        }
-        public Bebida(int id, String nombre, double precio, SIZE size) {
-            super(id, nombre, precio);
-            this.size = size;
-        }
+public class Bebida extends Producto {
+    private Map<SIZE, Double> config = new EnumMap<>(SIZE.class);
+
+    public Bebida() {
+        super();
     }
+
+    public Bebida(String nombre, double precio) {
+        super(nombre, precio);
+    }
+
+    public Bebida(int id, String nombre, double precio) {
+        super(id, nombre, precio);
+    }
+
+    public Map<SIZE, Double> getConfig() { return config; }
+    public void setConfig(Map<SIZE, Double> config) { this.config = config; }
+}

@@ -45,6 +45,7 @@ public class ProductoController {
         if (producto == null || listaProducto == null) {
             return false;
         }
+
         for (int i = 0; i < listaProducto.size(); i++) {
             if (listaProducto.get(i).getId() == producto.getId()) {
                 listaProducto.set(i, producto);

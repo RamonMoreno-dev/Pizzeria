@@ -110,6 +110,25 @@ public class ControladorPedido {
         return new ArrayList<>(pedidos);
     }
 
+    public Pedido buscarPedidoPorId(int id) {
+        for (Pedido pedido : pedidos) {
+            if (pedido.getId() == id) {
+                return pedido;
+            }
+        }
+        return null;
+    }
+
+    public float calcularPrecioTotal(int idPedido) {
+        Pedido pedido = buscarPedidoPorId(idPedido);
+        if (pedido == null) {
+            throw new IllegalArgumentException("No existe un pedido con id " + idPedido);
+        }
+
+        pedido.calcularPrecioTotal();
+        return pedido.getPrecioTotal();
+    }
+
     public List<Pedido> obtenerPedidosCliente(Cliente cliente) {
         if (cliente == null || pedidos == null) {
             return new ArrayList<>();

@@ -3,6 +3,7 @@ package org.example.ficheros;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import org.springframework.lang.Nullable;
 import org.example.model.pedido.Producto;
 
 import java.io.File;
