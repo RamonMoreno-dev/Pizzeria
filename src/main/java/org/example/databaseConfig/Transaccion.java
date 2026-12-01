@@ -1,6 +1,8 @@
 package org.example.databaseConfig;
 
 
+import org.example.controlador.dao.DaoException;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 

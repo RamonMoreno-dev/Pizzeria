@@ -1,6 +1,6 @@
 package org.example.controlador.dao;
 
-import org.example.model.Cliente;
+import org.example.model.cliente.Cliente;
 
 import java.util.Optional;
 

@@ -16,9 +16,9 @@ import java.util.List;
 import java.util.Optional;
 
 public final class JdbcIngredienteDao implements IngredienteDao {
-    private static final String SELECT = "SELECT id, nombre FROM ingrediente";
-    private static final String INSERT = "INSERT INTO ingrediente (nombre) VALUES (?)";
-    private static final String UPDATE = "UPDATE ingrediente SET nombre = ? WHERE id = ?";
+    private static final String SELECT = "SELECT id, nombre, stock FROM ingrediente";
+    private static final String INSERT = "INSERT INTO ingrediente (nombre, stock) VALUES (?, ?)";
+    private static final String UPDATE = "UPDATE ingrediente SET nombre = ?, stock = ? WHERE id = ?";
     private static final String DELETE = "DELETE FROM ingrediente WHERE id = ?";
 
     private static final JdbcIngredienteDao INSTANCE = new JdbcIngredienteDao();
@@ -33,7 +33,10 @@ public final class JdbcIngredienteDao implements IngredienteDao {
     @Override
     public Ingredientes save(Ingredientes ingrediente) {
         return Transaccion.ejecutar(conn -> {
-            ingrediente.setId(JdbcUtils.insertar(conn, INSERT, ps -> ps.setString(1, ingrediente.getNombre())));
+            ingrediente.setId(JdbcUtils.insertar(conn, INSERT, ps -> {
+                ps.setString(1, ingrediente.getNombre());
+                ps.setInt(2, ingrediente.getStock());
+            }));
             return ingrediente;
         });
     }
@@ -52,7 +55,8 @@ public final class JdbcIngredienteDao implements IngredienteDao {
     public boolean update(Ingredientes ingrediente) {
         return Transaccion.ejecutar(conn -> JdbcUtils.actualizar(conn, UPDATE, ps -> {
             ps.setString(1, ingrediente.getNombre());
-            ps.setInt(2, ingrediente.getId());
+            ps.setInt(2, ingrediente.getStock());
+            ps.setInt(3, ingrediente.getId());
         }) > 0);
     }
 
@@ -74,7 +78,7 @@ public final class JdbcIngredienteDao implements IngredienteDao {
         List<Ingredientes> ingredientes = new ArrayList<>();
         try (ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                ingredientes.add(new Ingrediente(rs.getInt("id"), rs.getString("nombre")));
+                ingredientes.add(new Ingredientes(rs.getInt("id"), rs.getString("nombre"), rs.getInt("stock")));
             }
         }
         return ingredientes;

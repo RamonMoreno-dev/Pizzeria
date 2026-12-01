@@ -1,65 +1,81 @@
 package org.example.controlador;
 
+import org.example.controlador.dao.ClienteDao;
+import org.example.controlador.dao.impl.JdbcClienteDao;
+import org.example.model.cliente.Cliente;
 
-import org.example.model.Cliente;
-
-import java.lang.ref.Cleaner;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.Optional;
 
 public class ControladorCliente {
-    private final List<Cliente> clientes;
+    private final ClienteDao clienteDao;
 
+    // Constructor por defecto: usa MySQL mediante JDBC.
     public ControladorCliente() {
-        this(new ArrayList<>());
+        this(JdbcClienteDao.getInstance());
     }
 
-    public ControladorCliente(List<Cliente> clientes) {
-        this.clientes = clientes;
+    // Constructor con inyección de dependencias: facilita pruebas y desacopla la persistencia.
+    public ControladorCliente(ClienteDao clienteDao) {
+        if (clienteDao == null) {
+            throw new IllegalArgumentException("El DAO de clientes es obligatorio.");
+        }
+        this.clienteDao = clienteDao;
     }
 
-    public static Cliente login(Cliente cliente, List<Cliente> listaCliente){
-        if (cliente == null || listaCliente == null) {
-            return null;
+    public Cliente signUp(Cliente cliente) {
+        if (cliente == null) {
+            throw new IllegalArgumentException("El cliente es obligatorio.");
+        }
+        if (cliente.getEmail() == null) {
+            throw new IllegalArgumentException("El email es obligatorio.");
+        }
+        if (cliente.getPassword() == null || cliente.getPassword().isBlank()) {
+            throw new IllegalArgumentException("La contraseña es obligatoria.");
+        }
+        if (clienteDao.findByEmail(cliente.getEmail()).isPresent()) {
+            throw new IllegalArgumentException("Ya existe un cliente con el email " + cliente.getEmail());
         }
 
-        return listaCliente.stream().filter(c -> c.getEmail().equalsIgnoreCase(cliente.getEmail()) && c.getPassword().equals(cliente.getPassword())).findFirst().orElse(null);
-
+        return clienteDao.save(cliente);
     }
-    public static boolean signUp(Cliente registro,  List<Cliente> listaUsuario) throws Exception {
 
-        if (registro == null || listaUsuario == null) {
-            throw new IllegalArgumentException("El cliente y la lista son obligatorios.");
+    public Optional<Cliente> login(Cliente clienteBuscado) {
+        if (clienteBuscado == null || clienteBuscado.getEmail() == null
+                || clienteBuscado.getPassword() == null) {
+            return Optional.empty();
         }
 
-        for(Cliente c : listaUsuario){
-            if(c.getEmail().equalsIgnoreCase(registro.getEmail())){
-                throw new IllegalArgumentException();
-            }
+        Optional<Cliente> encontrado = clienteDao.findByEmail(clienteBuscado.getEmail());
+        if (encontrado.isPresent() && clienteBuscado.getPassword().equals(encontrado.get().getPassword())) {
+            return encontrado;
         }
-        listaUsuario.add(registro);
-        return true;
+        return Optional.empty();
     }
-    public static boolean actualizarCliente(Cliente cliente, List<Cliente> listaCliente){
 
-        if (cliente == null || listaCliente == null){
+    public boolean actualizarCliente(Cliente cliente) {
+        if (cliente == null) {
             return false;
         }
 
-        for (int i = 0; i < listaCliente.size(); i++) {
-            if (listaCliente.get(i).getId() == cliente.getId()) {
-                listaCliente.set(i, cliente);
-                return true;
-            }
+        Optional<Cliente> mismoEmail = clienteDao.findByEmail(cliente.getEmail());
+        if (mismoEmail.isPresent() && mismoEmail.get().getId() != cliente.getId()) {
+            throw new IllegalArgumentException("Ya existe un cliente con el email " + cliente.getEmail());
         }
-        return false;
+
+        return clienteDao.update(cliente);
+    }
+
+    public Optional<Cliente> buscarPorId(int id) {
+        return clienteDao.findById(id);
+    }
+
+    public boolean eliminarCliente(int id) {
+        return clienteDao.delete(id);
     }
 
     public List<Cliente> listarClientes() {
-        return new ArrayList<>(clientes);
+        return new ArrayList<>(clienteDao.findAll());
     }
-
-
 }

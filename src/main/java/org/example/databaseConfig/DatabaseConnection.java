@@ -1,6 +1,6 @@
 package org.example.databaseConfig;
 
-import com.pizzeria.exception.DaoException;
+import org.example.controlador.dao.DaoException;
 
 import java.io.IOException;
 import java.io.InputStream;

@@ -18,6 +18,6 @@ public class Bebida extends Producto {
         super(id, nombre, precio);
     }
 
-    public Map<SIZE, Double> getConfig() { return config; }
+    @Override public Map<SIZE, Double> getConfig() { return config; }
     public void setConfig(Map<SIZE, Double> config) { this.config = config; }
 }

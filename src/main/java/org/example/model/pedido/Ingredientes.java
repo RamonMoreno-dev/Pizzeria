@@ -2,25 +2,30 @@ package org.example.model.pedido;
 
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.opencsv.bean.CsvBindByName;
 
 public class Ingredientes {
         @JsonIgnore
+        @CsvBindByName(column = "id", required = true)
         private int id;
 
+        @CsvBindByName(column = "nombre", required = true)
         private String nombre;
+
+        @CsvBindByName(column = "stock", required = true)
         private int stock;
-        private boolean esVegano;
+
 
         // Constructor vacío
         public Ingredientes() {
         }
 
         // Constructor con todos los atributos
-        public Ingredientes(int id, String nombre, int stock, boolean esVegano) {
+        public Ingredientes(int id, String nombre, int stock) {
             this.id = id;
             this.nombre = nombre;
             this.stock = stock;
-            this.esVegano = esVegano;
+
         }
 
         // Getters y Setters
@@ -48,13 +53,6 @@ public class Ingredientes {
             this.stock = stock;
         }
 
-        public boolean isEsVegano() {
-            return esVegano;
-        }
-
-        public void setEsVegano(boolean esVegano) {
-            this.esVegano = esVegano;
-        }
 
         @Override
         public String toString() {
@@ -62,8 +60,6 @@ public class Ingredientes {
                     "id=" + id +
                     ", nombre='" + nombre + '\'' +
                     ", stock=" + stock +
-                    ", esVegano=" + esVegano +
                     '}';
         }
     }
-

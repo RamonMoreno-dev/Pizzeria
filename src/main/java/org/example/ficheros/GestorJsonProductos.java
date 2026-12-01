@@ -3,34 +3,33 @@ package org.example.ficheros;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import org.springframework.lang.Nullable;
 import org.example.model.pedido.Producto;
 
-import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
-public class GestorJsonProductos {
-    public static void exportarProductos(List<Producto> productos) throws IOException {
-        ObjectMapper objectMapper = new ObjectMapper();
-        File fichero = new File("productos.json");
-        objectMapper.enable(SerializationFeature.INDENT_OUTPUT);
-        objectMapper.writerFor(
-                objectMapper.getTypeFactory().constructCollectionType(List.class, Producto.class))
-                .writeValue(fichero, productos);
-        System.out.println("Producto exportado exitosamente a productos.json");
+/** Exporta e importa productos en JSON con Jackson (el id de producto no se escribe). */
+public final class GestorJsonProductos {
+    private static final ObjectMapper MAPPER = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    private static final TypeReference<List<Producto>> TIPO_LISTA = new TypeReference<>() { };
+
+    private GestorJsonProductos() {
     }
 
-    public static List<Producto> importarProductos() throws IOException {
-        ObjectMapper objectMapper = new ObjectMapper();
-        File fichero = new File("productos.json");
-        if (!fichero.exists()) {
-            System.out.println("El fichero no existe.");
-            return null;
+    public static void exportar(List<Producto> productos, Path ruta) throws IOException {
+        try (OutputStream salida = Files.newOutputStream(ruta)) {
+            // writerFor con el tipo de la lista: necesario para que se escriba "tipo" en cada elemento
+            MAPPER.writerFor(TIPO_LISTA).writeValue(salida, productos);
         }
+    }
 
-
-        return objectMapper.readValue(fichero,
-                objectMapper.getTypeFactory().constructCollectionType(List.class, Producto.class));
+    public static List<Producto> importar(Path ruta) throws IOException {
+        try (InputStream entrada = Files.newInputStream(ruta)) {
+            return MAPPER.readValue(entrada, TIPO_LISTA);
+        }
     }
 }

@@ -20,6 +20,7 @@ public final class SchemaInitializer {
             CREATE TABLE IF NOT EXISTS cliente (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 nombre VARCHAR(100) NOT NULL,
+                dni VARCHAR(100) NOT NULL,
                 email VARCHAR(150) NOT NULL UNIQUE,
                 password VARCHAR(64) NOT NULL,
                 direccion VARCHAR(200) NULL,
@@ -28,7 +29,8 @@ public final class SchemaInitializer {
             """
             CREATE TABLE IF NOT EXISTS ingrediente (
                 id INT AUTO_INCREMENT PRIMARY KEY,
-                nombre VARCHAR(100) NOT NULL UNIQUE
+                nombre VARCHAR(100) NOT NULL UNIQUE,
+                stock INT NOT NULL
             )""",
             """
             CREATE TABLE IF NOT EXISTS producto (
@@ -45,6 +47,12 @@ public final class SchemaInitializer {
             """
             CREATE TABLE IF NOT EXISTS bebida (
                 id INT PRIMARY KEY,
+                FOREIGN KEY (id) REFERENCES producto(id) ON UPDATE CASCADE ON DELETE CASCADE
+            )""",
+            """
+            CREATE TABLE IF NOT EXISTS pasta (
+                id INT PRIMARY KEY,
+                es_vegano BOOLEAN NULL,
                 FOREIGN KEY (id) REFERENCES producto(id) ON UPDATE CASCADE ON DELETE CASCADE
             )""",
             """
@@ -70,6 +78,7 @@ public final class SchemaInitializer {
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 cliente_id INT NOT NULL,
                 fecha DATETIME NOT NULL,
+                precioTotal float NOT NULL,
                 estado ENUM('PENDIENTE','FINALIZADO','CANCELADO','ENTREGADO') NOT NULL DEFAULT 'PENDIENTE',
                 metodo_pago ENUM('EFECTIVO','TARJETA','BIZUM') NULL,
                 FOREIGN KEY (cliente_id) REFERENCES cliente(id) ON UPDATE CASCADE ON DELETE RESTRICT
@@ -80,7 +89,6 @@ public final class SchemaInitializer {
                 pedido_id INT NOT NULL,
                 producto_id INT NOT NULL,
                 cantidad INT NOT NULL CHECK (cantidad > 0),
-                size ENUM('PEQUENA','MEDIANA','GRANDE') NOT NULL,
                 FOREIGN KEY (pedido_id) REFERENCES pedido(id) ON UPDATE CASCADE ON DELETE CASCADE,
                 FOREIGN KEY (producto_id) REFERENCES producto(id) ON UPDATE CASCADE ON DELETE RESTRICT
             )"""

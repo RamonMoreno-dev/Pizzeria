@@ -1,24 +1,21 @@
 package org.example.controlador.dao.impl;
 
+import org.example.controlador.dao.DaoException;
 import org.example.controlador.dao.PedidoDao;
 
-import org.example.databaseConfig;
-import org.example.databaseConfig;
+
 import org.example.databaseConfig.JdbcUtils;
 import org.example.databaseConfig.SqlConsumer;
 import org.example.databaseConfig.Transaccion;
-import org.example.model.pedido.EstadoPedido;
-import org.example.model.pedido.LineaPedido;
-import org.example.model.pedido.Pedido;
-import org.example.model.pedido.Producto;
+import org.example.model.MetodoPago;
+import org.example.model.cliente.Cliente;
+import org.example.model.cliente.Pagable;
+import org.example.model.cliente.PagarEfectivo;
+import org.example.model.cliente.PagarTarjeta;
+import org.example.model.pedido.*;
 
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Timestamp;
-import java.sql.Types;
+import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -29,19 +26,21 @@ import java.util.Optional;
  */
 public final class JdbcPedidoDao implements PedidoDao {
     private static final String SELECT = """
-            SELECT p.id AS pedido_id, p.fecha, p.estado, p.metodo_pago,
+            SELECT p.id AS pedido_id, p.fecha, p.precioTotal, p.estado, p.metodo_pago,
                    c.id, c.nombre, c.email, c.password, c.direccion, c.telefono
             FROM pedido p JOIN cliente c ON c.id = p.cliente_id
             """;
-    // El estado no se inserta: toma el valor DEFAULT 'PENDIENTE' definido en SQL.
-    private static final String INSERT_PEDIDO = "INSERT INTO pedido (cliente_id, fecha) VALUES (?, ?)";
-    private static final String SELECT_ESTADO = "SELECT estado FROM pedido WHERE id = ?";
+    private static final String INSERT_PEDIDO = """
+            INSERT INTO pedido (id, cliente_id, fecha, precioTotal, estado, metodo_pago)
+            VALUES (NULL, ?, ?, ?, ?, ?)
+            """;
     private static final String INSERT_LINEA =
-            "INSERT INTO linea_pedido (pedido_id, producto_id, cantidad, size) VALUES (?, ?, ?, ?)";
+            "INSERT INTO linea_pedido (pedido_id, producto_id, cantidad) VALUES (?, ?, ?)";
     private static final String SELECT_LINEAS =
-            "SELECT id, producto_id, cantidad, size FROM linea_pedido WHERE pedido_id = ? ORDER BY id";
+            "SELECT id, producto_id, cantidad FROM linea_pedido WHERE pedido_id = ? ORDER BY id";
     private static final String UPDATE =
-            "UPDATE pedido SET cliente_id = ?, fecha = ?, estado = ?, metodo_pago = ? WHERE id = ?";
+            "UPDATE pedido SET fecha = ?, precioTotal = ?, estado = ?, metodo_pago = ? WHERE id = ?";
+    private static final String UPDATE_TOTAL = "UPDATE pedido SET precioTotal = ? WHERE id = ?";
     private static final String DELETE = "DELETE FROM pedido WHERE id = ?";
 
     private static final JdbcPedidoDao INSTANCE = new JdbcPedidoDao();
@@ -57,8 +56,29 @@ public final class JdbcPedidoDao implements PedidoDao {
 
     @Override
     public Pedido save(Pedido pedido) {
+        if (pedido == null || pedido.getIdCliente() <= 0) {
+            throw new IllegalArgumentException("Para guardar un pedido nuevo, indica también el cliente.");
+        }
         return Transaccion.ejecutar(conn -> {
-            insertarPedido(conn, pedido);
+            recalcularSiTieneProductos(pedido);
+            insertarPedido(conn, pedido.getIdCliente(), pedido);
+            for (LineaPedido linea : pedido.getLineaPedido()) {
+                if (linea.getProducto() != null) {
+                    insertarLinea(conn, pedido.getId(), linea);
+                }
+            }
+            return pedido;
+        });
+    }
+
+    @Override
+    public Pedido save(Cliente cliente, Pedido pedido) {
+        if (cliente == null || pedido == null) {
+            throw new IllegalArgumentException("El cliente y el pedido no pueden ser null.");
+        }
+        return Transaccion.ejecutar(conn -> {
+            recalcularSiTieneProductos(pedido);
+            insertarPedido(conn, cliente.getId(), pedido);
             for (LineaPedido linea : pedido.getLineaPedido()) {
                 insertarLinea(conn, pedido.getId(), linea);
             }
@@ -78,11 +98,14 @@ public final class JdbcPedidoDao implements PedidoDao {
 
     @Override
     public boolean update(Pedido pedido) {
+        if (pedido == null) {
+            throw new IllegalArgumentException("El pedido no puede ser null.");
+        }
         return Transaccion.ejecutar(conn -> JdbcUtils.actualizar(conn, UPDATE, ps -> {
-
             ps.setDate(1, pedido.getFecha());
-            ps.setString(2, pedido.getEstado().name());
-            asignarMetodoPago(ps, pedido.getMetodoPago());
+            ps.setDouble(2, pedido.getPrecioTotal());
+            ps.setString(3, pedido.getEstado().name());
+            asignarMetodoPago(ps, 4, pedido.getPagable());
             ps.setInt(5, pedido.getId());
         }) > 0);
     }
@@ -106,10 +129,14 @@ public final class JdbcPedidoDao implements PedidoDao {
 
     @Override
     public Optional<Pedido> findPendienteByCliente(int clienteId) {
-        return consultar(SELECT + " WHERE c.id = ? AND p.estado = ?", ps -> {
+        List<Pedido> pendientes = consultar(SELECT + " WHERE c.id = ? AND p.estado = ?", ps -> {
             ps.setInt(1, clienteId);
             ps.setString(2, EstadoPedido.PENDIENTE.name());
-        }).stream().findFirst();
+        });
+        if (pendientes.size() > 1) {
+            throw new DaoException("El cliente " + clienteId + " tiene más de un pedido pendiente.");
+        }
+        return pendientes.stream().findFirst();
     }
 
     @Override
@@ -124,11 +151,34 @@ public final class JdbcPedidoDao implements PedidoDao {
 
     @Override
     public Pedido addLinea(Pedido pedido, LineaPedido linea) {
+        if (pedido == null || pedido.getId() == 0) {
+            throw new IllegalArgumentException("Para crear el pedido, indica también el cliente.");
+        }
+        return Transaccion.ejecutar(conn -> {
+            double total = pedido.getPrecioTotal() + calcularImporte(linea);
+            insertarLinea(conn, pedido.getId(), linea);
+            actualizarPrecioTotal(conn, pedido.getId(), total);
+            pedido.agregarLinea(linea);
+            return pedido;
+        });
+    }
+
+    @Override
+    public Pedido addLinea(Cliente cliente, Pedido pedido, LineaPedido linea) {
+        if (cliente == null || pedido == null) {
+            throw new IllegalArgumentException("El cliente y el pedido no pueden ser null.");
+        }
         return Transaccion.ejecutar(conn -> {
             if (pedido.getId() == 0) {
-                insertarPedido(conn, pedido);
+                recalcularSiTieneProductos(pedido);
+                insertarPedido(conn, cliente.getId(), pedido);
+                for (LineaPedido lineaExistente : pedido.getLineaPedido()) {
+                    insertarLinea(conn, pedido.getId(), lineaExistente);
+                }
             }
+            double total = pedido.getPrecioTotal() + calcularImporte(linea);
             insertarLinea(conn, pedido.getId(), linea);
+            actualizarPrecioTotal(conn, pedido.getId(), total);
             pedido.agregarLinea(linea);
             return pedido;
         });
@@ -136,24 +186,22 @@ public final class JdbcPedidoDao implements PedidoDao {
 
     // ---------- Escritura interna ----------
 
-    private void insertarPedido(Connection conn, Pedido pedido) throws SQLException {
-        pedido.setId(JdbcUtils.insertar(conn, INSERT_PEDIDO, ps -> {
-            ps.setInt(1, pedido.getCliente().getId());
-            ps.setTimestamp(2, Timestamp.valueOf(pedido.getFecha()));
-        }));
-        pedido.setEstado(leerEstado(conn, pedido.getId()));
+    private void recalcularSiTieneProductos(Pedido pedido) {
+        boolean todasConProducto = pedido.getLineaPedido().stream().allMatch(l -> l.getProducto() != null);
+        if (todasConProducto && !pedido.getLineaPedido().isEmpty()) {
+            pedido.calcularPrecioTotal();
+        }
     }
 
-    private EstadoPedido leerEstado(Connection conn, int pedidoId) throws SQLException {
-        try (PreparedStatement ps = conn.prepareStatement(SELECT_ESTADO)) {
-            ps.setInt(1, pedidoId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return EstadoPedido.valueOf(rs.getString("estado"));
-                }
-                throw new SQLException("No se encontró el pedido " + pedidoId);
-            }
-        }
+    private void insertarPedido(Connection conn, int clienteId, Pedido pedido) throws SQLException {
+        pedido.setIdCliente(clienteId);
+        pedido.setId(JdbcUtils.insertar(conn, INSERT_PEDIDO, ps -> {
+            ps.setInt(1, clienteId);
+            ps.setDate(2, pedido.getFecha());
+            ps.setFloat(3, pedido.getPrecioTotal());
+            ps.setString(4, pedido.getEstado().name());
+            asignarMetodoPago(ps, 5, pedido.getPagable());
+        }));
     }
 
     private void insertarLinea(Connection conn, int pedidoId, LineaPedido linea) throws SQLException {
@@ -161,15 +209,34 @@ public final class JdbcPedidoDao implements PedidoDao {
             ps.setInt(1, pedidoId);
             ps.setInt(2, linea.getProducto().getId());
             ps.setInt(3, linea.getCantidad());
-            ps.setString(4, linea.getSize().name());
         }));
     }
 
-    private void asignarMetodoPago(PreparedStatement ps, MetodoPago metodoPago) throws SQLException {
+    private double calcularImporte(LineaPedido linea) {
+        if (linea == null || linea.getProducto() == null || linea.getCantidad() <= 0) {
+            throw new IllegalArgumentException("La línea debe tener producto y cantidad positiva.");
+        }
+        return linea.getProducto().getPrecio() * linea.getCantidad();
+    }
+
+    private void actualizarPrecioTotal(Connection conn, int pedidoId, double total) throws SQLException {
+        JdbcUtils.actualizar(conn, UPDATE_TOTAL, ps -> {
+            ps.setDouble(1, total);
+            ps.setInt(2, pedidoId);
+        });
+    }
+
+    private void asignarMetodoPago(PreparedStatement ps, int indice, Pagable metodoPago) throws SQLException {
         if (metodoPago == null) {
-            ps.setNull(4, Types.VARCHAR);
+            ps.setNull(indice, Types.VARCHAR);
+        } else if (metodoPago instanceof MetodoPago tipo) {
+            ps.setString(indice, tipo.name());
+        } else if (metodoPago instanceof PagarEfectivo) {
+            ps.setString(indice, MetodoPago.EFECTIVO.name());
+        } else if (metodoPago instanceof PagarTarjeta) {
+            ps.setString(indice, MetodoPago.TARJETA.name());
         } else {
-            ps.setString(4, metodoPago.name());
+            throw new IllegalArgumentException("El método de pago no se puede guardar en la base de datos.");
         }
     }
 
@@ -182,7 +249,11 @@ public final class JdbcPedidoDao implements PedidoDao {
                 return leerPedidos(ps);
             }
         });
-        pedidos.forEach(pedido -> pedido.setLineas(findLineasByPedido(pedido.getId())));
+        pedidos.forEach(pedido -> {
+            float totalGuardado = pedido.getPrecioTotal();
+            pedido.setLineaPedido(findLineasByPedido(pedido.getId()));
+            pedido.setPrecioTotal(totalGuardado);
+        });
         return pedidos;
     }
 
@@ -197,13 +268,15 @@ public final class JdbcPedidoDao implements PedidoDao {
     }
 
     private Pedido mapearPedido(ResultSet rs) throws SQLException {
-        Pedido pedido = new Pedido(JdbcClienteDao.mapear(rs));
+        Pedido pedido = new Pedido();
         pedido.setId(rs.getInt("pedido_id"));
-        pedido.setFecha(rs.getTimestamp("fecha").toLocalDateTime());
+        pedido.setIdCliente(rs.getInt("id"));
+        pedido.setFecha(rs.getDate("fecha"));
+        pedido.setPrecioTotal(rs.getFloat("precioTotal"));
         pedido.setEstado(EstadoPedido.valueOf(rs.getString("estado")));
         String metodoPago = rs.getString("metodo_pago");
         if (metodoPago != null) {
-            pedido.setMetodoPago(MetodoPago.valueOf(metodoPago));
+            pedido.setPagable(MetodoPago.valueOf(metodoPago));
         }
         return pedido;
     }
@@ -213,8 +286,7 @@ public final class JdbcPedidoDao implements PedidoDao {
         try (ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 Producto producto = buscarProducto(rs.getInt("producto_id"));
-                lineas.add(new LineaPedido(rs.getInt("id"), producto, rs.getInt("cantidad"),
-                        Size.valueOf(rs.getString("size"))));
+                lineas.add(new LineaPedido(rs.getInt("id"), rs.getInt("cantidad"), producto));
             }
         }
         return lineas;

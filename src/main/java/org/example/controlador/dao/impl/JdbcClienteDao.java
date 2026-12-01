@@ -1,10 +1,10 @@
 package org.example.controlador.dao.impl;
 
-import com.pizzeria.dao.ClienteDao;
-import com.pizzeria.db.JdbcUtils;
-import com.pizzeria.db.SqlConsumer;
-import com.pizzeria.db.Transaccion;
-import com.pizzeria.model.Cliente;
+import org.example.controlador.dao.ClienteDao;
+import org.example.databaseConfig.JdbcUtils;
+import org.example.databaseConfig.SqlConsumer;
+import org.example.databaseConfig.Transaccion;
+import org.example.model.cliente.*;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -15,11 +15,11 @@ import java.util.Optional;
 
 public final class JdbcClienteDao implements ClienteDao {
     private static final String SELECT =
-            "SELECT id, nombre, email, password, direccion, telefono FROM cliente";
+            "SELECT id, nombre, dni, email, password, direccion, telefono FROM cliente";
     private static final String INSERT =
-            "INSERT INTO cliente (nombre, email, password, direccion, telefono) VALUES (?, ?, ?, ?, ?)";
+            "INSERT INTO cliente (nombre, dni, email, password, direccion, telefono) VALUES (?, ?, ?, ?, ?, ?)";
     private static final String UPDATE =
-            "UPDATE cliente SET nombre = ?, email = ?, password = ?, direccion = ?, telefono = ? WHERE id = ?";
+            "UPDATE cliente SET nombre = ?, dni = ?, email = ?, password = ?, direccion = ?, telefono = ? WHERE id = ?";
     private static final String DELETE = "DELETE FROM cliente WHERE id = ?";
 
     private static final JdbcClienteDao INSTANCE = new JdbcClienteDao();
@@ -46,7 +46,10 @@ public final class JdbcClienteDao implements ClienteDao {
 
     @Override
     public Optional<Cliente> findByEmail(String email) {
-        return consultar(SELECT + " WHERE email = ?", ps -> ps.setString(1, email)).stream().findFirst();
+        if (email == null) {
+            return Optional.empty();
+        }
+        return consultar(SELECT + " WHERE LOWER(email) = LOWER(?)", ps -> ps.setString(1, email)).stream().findFirst();
     }
 
     @Override
@@ -58,7 +61,7 @@ public final class JdbcClienteDao implements ClienteDao {
     public boolean update(Cliente cliente) {
         return Transaccion.ejecutar(conn -> JdbcUtils.actualizar(conn, UPDATE, ps -> {
             asignarCampos(ps, cliente);
-            ps.setInt(6, cliente.getId());
+            ps.setInt(7, cliente.getId());
         }) > 0);
     }
 
@@ -67,18 +70,21 @@ public final class JdbcClienteDao implements ClienteDao {
         return Transaccion.ejecutar(conn -> JdbcUtils.actualizar(conn, DELETE, ps -> ps.setInt(1, id)) > 0);
     }
 
-    /** Mapea una fila con las columnas id, nombre, email, password, direccion y telefono. */
+    /** Mapea una fila con las columnas id, nombre, dni, email, password, direccion y telefono. */
     static Cliente mapear(ResultSet rs) throws SQLException {
-        return new Cliente(rs.getInt("id"), rs.getString("nombre"), rs.getString("email"),
-                rs.getString("password"), rs.getString("direccion"), rs.getString("telefono"));
+        Cliente cliente = new Cliente(rs.getInt("id"), rs.getString("nombre"),rs.getString("dni"), rs.getString("telefono"),
+                rs.getString("email"), rs.getString("direccion"),   rs.getString("password") );
+        return cliente;
     }
 
     private void asignarCampos(PreparedStatement ps, Cliente cliente) throws SQLException {
         ps.setString(1, cliente.getNombre());
-        ps.setString(2, cliente.getEmail());
-        ps.setString(3, cliente.getPassword());
-        JdbcUtils.setStringOpcional(ps, 4, cliente.getDireccion());
-        JdbcUtils.setStringOpcional(ps, 5, cliente.getTelefono());
+        ps.setString(2, cliente.getDni());
+        ps.setString(3, cliente.getEmail());
+        ps.setString(4, cliente.getPassword());
+        JdbcUtils.setStringOpcional(ps, 5, cliente.getDireccion());
+        JdbcUtils.setStringOpcional(ps, 6, cliente.getTelefono());
+
     }
 
     private List<Cliente> consultar(String sql, SqlConsumer<PreparedStatement> parametros) {
