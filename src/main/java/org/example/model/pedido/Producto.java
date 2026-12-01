@@ -4,10 +4,14 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
+import java.util.List;
+import java.util.Map;
+
 @JsonTypeInfo(
         use = JsonTypeInfo.Id.NAME,
         include = JsonTypeInfo.As.PROPERTY,
         property = "tipo"
+
 )
 @JsonSubTypes({
         @JsonSubTypes.Type(value = Bebida.class, name = "Bebida"),
@@ -16,9 +20,28 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 })
 
 public abstract class Producto {
+    @JsonIgnore
     protected int id;
     protected String nombre;
     protected double precio;
+
+
+    public List<Ingredientes> getIngredientes() {
+        return List.of();
+    }
+
+    public Map<SIZE, Double> getConfig() {
+        return Map.of();
+    }
+
+    // Los usa el DAO al leer; solo las subclases que los tengan los sobrescriben
+    public void addIngrediente(Ingredientes ingrediente) {
+        throw new UnsupportedOperationException(getClass().getSimpleName() + " no tiene ingredientes");
+    }
+
+    public void setConfig(SIZE size, Double precio) {
+        throw new UnsupportedOperationException(getClass().getSimpleName() + " no tiene config");
+    }
 
     public Producto(String nombre, double precio) {
         this.nombre = nombre;
@@ -35,7 +58,7 @@ public abstract class Producto {
         super();
     }
 
-    @JsonIgnore
+
     public int getId() {
         return id;
     }
@@ -59,6 +82,5 @@ public abstract class Producto {
     public void setPrecio(double precio) {
         this.precio = precio;
     }
-
 
 }

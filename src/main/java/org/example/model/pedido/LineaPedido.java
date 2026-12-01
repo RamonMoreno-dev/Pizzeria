@@ -1,17 +1,24 @@
 package org.example.model.pedido;
 
+
 public class LineaPedido {
+    private int id;
+
+    private int cantidad;
+
+    private transient Producto producto;
+
     public LineaPedido(int id, int cantidad, Producto producto) {
         this.id = id;
         this.cantidad = cantidad;
         this.producto = producto;
     }
 
-    private int id;
-    private int cantidad;
-    private Producto producto;
+
 
     public LineaPedido(Producto producto, int cantidad) {
+        this.producto = producto;
+        this.cantidad = cantidad;
     }
 
     public Producto getProducto() {
@@ -21,8 +28,6 @@ public class LineaPedido {
     public void setProducto(Producto producto) {
         this.producto = producto;
     }
-
-
 
     public int getId() {
         return id;

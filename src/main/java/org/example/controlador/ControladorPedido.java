@@ -1,118 +1,130 @@
 package org.example.controlador;
 
-import org.example.model.Cliente;
+import org.example.controlador.dao.PedidoDao;
+import org.example.controlador.dao.impl.JdbcPedidoDao;
+import org.example.ficheros.GestorGsonPedidos;
+import org.example.model.cliente.Cliente;
+import org.example.model.cliente.Pagable;
 import org.example.model.pedido.EstadoPedido;
-import org.example.model.Pagable;
-import org.example.model.pedido.Producto;
 import org.example.model.pedido.LineaPedido;
 import org.example.model.pedido.Pedido;
+import org.example.model.pedido.Producto;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class ControladorPedido {
+    private final PedidoDao pedidoDao;
 
-    private List<Pedido> pedidos ;
+    public ControladorPedido() {
+        this(JdbcPedidoDao.getInstance());
+    }
 
+    public ControladorPedido(PedidoDao pedidoDao) {
+        if (pedidoDao == null) {
+            throw new IllegalArgumentException("El DAO de pedidos es obligatorio.");
+        }
+        this.pedidoDao = pedidoDao;
+    }
 
+    /** Añade una línea al pedido pendiente del cliente o crea uno nuevo si no tiene. */
     public Pedido anyadirCarrito(Cliente cliente, Producto producto, int cantidad) {
-
-        if (cliente == null || producto == null || cantidad <= 0) {
-            return null;
+        if (cliente == null) {
+            throw new IllegalArgumentException("El cliente es obligatorio.");
+        }
+        if (producto == null) {
+            throw new IllegalArgumentException("El producto es obligatorio.");
+        }
+        if (cantidad <= 0) {
+            throw new IllegalArgumentException("La cantidad debe ser mayor que 0.");
         }
 
-        Pedido pedido = new Pedido();
+        Optional<Pedido> pendiente = buscarPedidoPendiente(cliente);
+        if (pendiente.isPresent()) {
+            Pedido pedido = pendiente.get();
+            int idLinea = pedido.getLineaPedido().size() + 1;
+            return pedidoDao.addLinea(pedido, new LineaPedido(idLinea, cantidad, producto));
+        }
 
-        cliente.getPedidos().add(pedido);
-
-        LineaPedido linea = new LineaPedido(producto, cantidad);
-        pedido.agregarLinea(linea);
-
-        // Al añadir el primer producto pasa a PENDIENTE
-        pedido.setEstado(EstadoPedido.PENDIENTE);
-
-        pedidos.add(pedido);
-
-        return pedido;
+        Pedido nuevo = new Pedido();
+        nuevo.setIdCliente(cliente.getId());
+        return pedidoDao.addLinea(cliente, nuevo, new LineaPedido(1, cantidad, producto));
     }
 
-    public void agregarProducto(Pedido pedido,
-                                Producto producto,
-                                int cantidad) {
-
-        if (pedido == null || producto == null || cantidad <= 0) {
-            return;
+    public Optional<Pedido> buscarPedidoPendiente(Cliente cliente) {
+        if (cliente == null) {
+            return Optional.empty();
         }
-
-        if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
-            throw new IllegalStateException(
-                    "No se pueden añadir productos a este pedido."
-            );
-        }
-
-        LineaPedido linea = new LineaPedido(producto, cantidad);
-        pedido.agregarLinea(linea);
+        return pedidoDao.findPendienteByCliente(cliente.getId());
     }
 
-    public boolean finalizarPedido(Pedido pedido, Pagable pagable) {
-
-        if (pedido == null) {
+    public boolean finalizarPedido(Cliente cliente, Pagable pagable) {
+        if (pagable == null) {
+            return false;
+        }
+        Optional<Pedido> pendiente = buscarPedidoPendiente(cliente);
+        if (pendiente.isEmpty()) {
             return false;
         }
 
-        if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
-            pedido.setEstado(EstadoPedido.FINALIZADO);
-
-            return false;
-        }
-
-        System.out.println(pagable.pagar(pedido.getPrecioTotal()));
-
-        pedido.setEstado(EstadoPedido.FINALIZADO);
-
-        return true;
+        Pedido pedido = pendiente.get();
+        pagable.pagar(pedido.getPrecioTotal());
+        pedido.setPagable(pagable);
+        pedido.setEstadoPedido(EstadoPedido.FINALIZADO);
+        return pedidoDao.update(pedido);
     }
 
-    public boolean entregarPedido(Pedido pedido) {
-
-        if (pedido == null) {
+    public boolean cancelarPedido(Cliente cliente) {
+        Optional<Pedido> pendiente = buscarPedidoPendiente(cliente);
+        if (pendiente.isEmpty()) {
             return false;
         }
 
-        if (pedido.getEstado() != EstadoPedido.FINALIZADO) {
-            return false;
-        }
-
-        pedido.setEstado(EstadoPedido.ENTREGADO);
-
-        return true;
+        Pedido pedido = pendiente.get();
+        pedido.setEstadoPedido(EstadoPedido.CANCELADO);
+        return pedidoDao.update(pedido);
     }
 
-    public boolean cancelarPedido(Pedido pedido) {
-
-        if (pedido == null) {
+    public boolean entregarPedido(int idPedido) {
+        Optional<Pedido> encontrado = buscarPedidoPorId(idPedido);
+        if (encontrado.isEmpty() || encontrado.get().getEstadoPedido() != EstadoPedido.FINALIZADO) {
             return false;
         }
 
-        // Solo se pueden cancelar pedidos pendientes
-        if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
-            return false;
-        }
+        Pedido pedido = encontrado.get();
+        pedido.setEstadoPedido(EstadoPedido.ENTREGADO);
+        return pedidoDao.update(pedido);
+    }
 
-        pedido.setEstado(EstadoPedido.CANCELADO);
-
-        return true;
+    public Optional<Pedido> buscarPedidoPorId(int idPedido) {
+        return pedidoDao.findById(idPedido);
     }
 
     public List<Pedido> listarPedidos() {
-        return new ArrayList<>(pedidos);
+        return new ArrayList<>(pedidoDao.findAll());
     }
 
     public List<Pedido> obtenerPedidosCliente(Cliente cliente) {
-        if (cliente == null || pedidos == null) {
+        if (cliente == null) {
             return new ArrayList<>();
         }
+        return new ArrayList<>(pedidoDao.findByCliente(cliente.getId()));
+    }
 
-        return cliente.getPedidos();
+    public void exportarPedidos(Path ruta) throws IOException {
+        GestorGsonPedidos.exportar(pedidoDao.findAll(), ruta);
+    }
+
+    public void importarPedidos(Path ruta) throws IOException {
+        List<Pedido> importados = GestorGsonPedidos.importar(ruta);
+        for (Pedido actual : pedidoDao.findAll()) {
+            pedidoDao.delete(actual.getId());
+        }
+        for (Pedido nuevo : importados) {
+            pedidoDao.save(nuevo);
+        }
     }
 }
